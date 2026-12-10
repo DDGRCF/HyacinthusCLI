@@ -155,7 +155,13 @@ fn read_mock_request(reader: &mut impl Read) -> String {
     let mut target_length = None;
     loop {
         let mut chunk = [0_u8; 4096];
-        let size = reader.read(&mut chunk).expect("read mock HTTP request");
+        let size = loop {
+            match reader.read(&mut chunk) {
+                Ok(size) => break size,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => panic!("read mock HTTP request: {error}"),
+            }
+        };
         assert!(size > 0, "mock request ended before headers/body completed");
         request.extend_from_slice(&chunk[..size]);
         assert!(
